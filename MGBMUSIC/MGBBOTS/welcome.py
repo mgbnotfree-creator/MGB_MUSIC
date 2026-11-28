@@ -245,8 +245,6 @@ async def _send_media_colored(chat_id: int, path: str, caption: str, buttons: li
     except Exception as e:
         logger.warning(f"Welcome colored send error: {e}")
     return None
-
-
 # ═══════════════════════════════════════════════════════════
 #  IMAGE & AUTO-SCALED CARD RENDERING
 # ═══════════════════════════════════════════════════════════
@@ -359,9 +357,9 @@ def build_pic(av: str, fn: str, uid: int, un: str) -> str:
     base = card.copy()
     W, H = card.size
 
-    # 1. Profile photo (Avatar) — centered inside the neon ring
-    cx, cy = int(W * 0.235), int(H * 0.495)
-    av_r = int(H * 0.215)
+    # 1. Profile photo (Avatar) — dead-center inside the neon ring
+    cx, cy = int(W * 0.242), int(H * 0.502)
+    av_r = int(H * 0.222)
     d = av_r * 2
     src_av = av if (av and os.path.isfile(av)) else FALLBACK_PIC
     card.alpha_composite(_circle(Image.open(src_av), d), (cx - av_r, cy - av_r))
@@ -369,19 +367,19 @@ def build_pic(av: str, fn: str, uid: int, un: str) -> str:
     # Restore "JOINED" badge cleanly on top of avatar bottom
     card.paste(base, (0, 0), _badge_mask(card.size))
 
-    # 2. Name (below "Welcome!", above ID pill)
-    name_x = int(W * 0.48)
-    name_y = int(H * 0.435)
-    name_size = max(28, int(H * 0.055))
-    name_maxw = int(W * 0.42)
+    # 2. Name (cleanly below "Welcome!", aligned with pills)
+    name_x = int(W * 0.515)
+    name_y = int(H * 0.452)
+    name_size = max(26, int(H * 0.052))
+    name_maxw = int(W * 0.39)
     _put_text(card, name_x, name_y, fn, name_size, name_maxw, FONT_NAME, gradient=NAME_GRAD)
 
-    # 3. ID & Username (inside the two dark neon pills, right after "ID |" and "@ |")
-    pill_x = int(W * 0.505)
-    id_y = int(H * 0.535)
-    user_y = int(H * 0.670)
+    # 3. ID & Username (vertically centered inside both neon pills)
+    pill_x = int(W * 0.518)
+    id_y = int(H * 0.558)
+    user_y = int(H * 0.684)
     row_size = max(22, int(H * 0.042))
-    row_maxw = int(W * 0.39)
+    row_maxw = int(W * 0.38)
 
     _put_text(card, pill_x, id_y, str(uid), row_size, row_maxw, FONT_ROW, fill=TEXT_WHITE)
     _put_text(card, pill_x, user_y, un, row_size, row_maxw, FONT_ROW, fill=TEXT_WHITE)
@@ -594,3 +592,4 @@ def _warm_fonts() -> None:
 
 
 _threading.Thread(target=_warm_fonts, daemon=True).start()
+    

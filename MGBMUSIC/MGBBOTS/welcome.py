@@ -245,6 +245,8 @@ async def _send_media_colored(chat_id: int, path: str, caption: str, buttons: li
     except Exception as e:
         logger.warning(f"Welcome colored send error: {e}")
     return None
+
+
 # ═══════════════════════════════════════════════════════════
 #  IMAGE & AUTO-SCALED CARD RENDERING
 # ═══════════════════════════════════════════════════════════
@@ -592,4 +594,4 @@ def _warm_fonts() -> None:
 
 
 _threading.Thread(target=_warm_fonts, daemon=True).start()
-    
+  

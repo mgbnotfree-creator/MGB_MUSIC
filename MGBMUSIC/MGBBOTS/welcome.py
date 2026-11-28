@@ -555,7 +555,7 @@ async def _send_welcome(client, update: ChatMemberUpdated, user) -> None:
             except Exception:
                 pass
 
-        except TopicClosed:
+    except TopicClosed:
         return
     except Exception as e:
         logger.warning(f"Welcome card failed in {cid}: {e}")
@@ -594,4 +594,3 @@ def _warm_fonts() -> None:
 
 
 _threading.Thread(target=_warm_fonts, daemon=True).start()
- 

@@ -21,6 +21,7 @@ import html
 import json
 import os
 import re
+import threading as _threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -42,7 +43,7 @@ from ._textimg import draw_text
 
 # ─────────────────────────── PATHS ───────────────────────────
 _BASE = Path(__file__).resolve().parent.parent / "MGB_assets"
-CARD_PATH = str(_BASE / "welcome_card.png")  # blank 1672x941 template (avatar/name/id/username filled in code)
+CARD_PATH = str(_BASE / "welcome_card.png")
 FALLBACK_PIC = str(_BASE / "upic.png")
 
 # ─────────────────────────── TEXT ────────────────────────────
@@ -198,6 +199,7 @@ async def _send_media_colored(chat_id: int, path: str, caption: str, buttons: li
     clean_caption = re.sub(r'<a\s+href=([^"\'>\s]+)>', r'<a href="\1">', caption)
     full_html = f'<img src="tg://photo?id=welcome_cover"/><br>{clean_caption.replace(chr(10), "<br>")}<br><br>{btn_html}'
 
+    # 1. Primary Method: sendRichMessage with multipart upload (attach://welcome_cover)
     rich_url = f"https://api.telegram.org/bot{config.BOT_TOKEN}/sendRichMessage"
     try:
         rich_payload = {
@@ -223,6 +225,7 @@ async def _send_media_colored(chat_id: int, path: str, caption: str, buttons: li
     except Exception as e:
         logger.debug(f"Welcome direct sendRichMessage multipart failed: {e}")
 
+    # 2. Fallback Method: sendPhoto with styled inline_keyboard JSON
     photo_url = f"https://api.telegram.org/bot{config.BOT_TOKEN}/sendPhoto"
     try:
         form = aiohttp.FormData()
@@ -245,7 +248,7 @@ async def _send_media_colored(chat_id: int, path: str, caption: str, buttons: li
 
 
 # ═══════════════════════════════════════════════════════════
-#  IMAGE
+#  IMAGE & AUTO-SCALED CARD RENDERING
 # ═══════════════════════════════════════════════════════════
 def _cooldown_minutes(burst: int, threshold: int = JOIN_THRESHOLD, base: int = COOL_MINUTES) -> int:
     if burst < threshold:
@@ -264,16 +267,9 @@ def _circle(im: Image.Image, d: int) -> Image.Image:
     return im
 
 
-# ─────────────────────── CARD RENDERING ───────────────────────
-AV_CENTER = (424, 435)
-AV_RADIUS = 176
-BADGE_BOX = (326, 570, 524, 632)
-BADGE_RADIUS = 31
-NAME_X, NAME_CAP_TOP, NAME_SIZE, NAME_MAXW = 704, 385, 76, 600
-ID_X, ID_CAP_TOP, USER_CAP_TOP, ROW_SIZE, ROW_MAXW = 840, 523, 624, 37, 600
 FONT_NAME, FONT_ROW = "Poppins-Bold.ttf", "Poppins-Medium.ttf"
-TEXT_DARK = (34, 30, 72, 255)
-NAME_GRAD = ((92, 70, 226), (150, 72, 232), (214, 62, 172))
+TEXT_WHITE = (255, 255, 255, 255)
+NAME_GRAD = ((0, 240, 255), (180, 130, 255), (255, 110, 220))  # neon cyan -> violet -> pink
 
 
 def _load_ttf(font_name: str, size: int):
@@ -293,7 +289,6 @@ def _load_ttf(font_name: str, size: int):
 
 
 def _cap_offset(size: int, font: str) -> int:
-    """Pixels between the top of a draw_text() canvas and the top of a capital letter."""
     probe = Image.new("RGBA", (size * 3, size * 3), (0, 0, 0, 0))
     try:
         draw_text(probe, (0, 0), "H", size, fill=(255, 255, 255, 255), primary=font)
@@ -304,12 +299,20 @@ def _cap_offset(size: int, font: str) -> int:
 
 
 def _put_text(img, x, cap_top, text, size, maxw, font, fill=None, gradient=None):
-    """Draw text so that the capital-letter top sits on `cap_top`."""
     str_text = str(text)
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     off = _cap_offset(size, font)
     try:
-        draw_text(layer, (x, cap_top - off), str_text, size, fill=(255, 255, 255, 255), max_width=maxw, min_size=24, primary=font)
+        draw_text(
+            layer,
+            (x, cap_top - off),
+            str_text,
+            size,
+            fill=(255, 255, 255, 255),
+            max_width=maxw,
+            min_size=20,
+            primary=font,
+        )
     except Exception:
         pass
 
@@ -341,27 +344,47 @@ def _put_text(img, x, cap_top, text, size, maxw, font, fill=None, gradient=None)
 
 
 def _badge_mask(size: tuple) -> Image.Image:
+    W, H = size
     k = 4
-    x0, y0, x1, y1 = BADGE_BOX
-    m = Image.new("L", (size[0] * k, size[1] * k), 0)
-    ImageDraw.Draw(m).rounded_rectangle((x0 * k, y0 * k, x1 * k, y1 * k), radius=BADGE_RADIUS * k, fill=255)
+    x0, y0, x1, y1 = int(W * 0.165), int(H * 0.62), int(W * 0.305), int(H * 0.72)
+    rad = int(H * 0.04)
+    m = Image.new("L", (W * k, H * k), 0)
+    ImageDraw.Draw(m).rounded_rectangle((x0 * k, y0 * k, x1 * k, y1 * k), radius=rad * k, fill=255)
     return m.resize(size, Image.LANCZOS)
 
 
 def build_pic(av: str, fn: str, uid: int, un: str) -> str:
-    """Welcome card PNG: template + profile photo + name / id / username."""
+    """Welcome card PNG: auto-scaled for dark neon template."""
     card = Image.open(CARD_PATH).convert("RGBA")
     base = card.copy()
+    W, H = card.size
 
-    d = AV_RADIUS * 2
-    cx, cy = AV_CENTER
+    # 1. Profile photo (Avatar) — centered inside the neon ring
+    cx, cy = int(W * 0.235), int(H * 0.495)
+    av_r = int(H * 0.215)
+    d = av_r * 2
     src_av = av if (av and os.path.isfile(av)) else FALLBACK_PIC
-    card.alpha_composite(_circle(Image.open(src_av), d), (cx - AV_RADIUS, cy - AV_RADIUS))
+    card.alpha_composite(_circle(Image.open(src_av), d), (cx - av_r, cy - av_r))
+
+    # Restore "JOINED" badge cleanly on top of avatar bottom
     card.paste(base, (0, 0), _badge_mask(card.size))
 
-    _put_text(card, NAME_X, NAME_CAP_TOP, fn, NAME_SIZE, NAME_MAXW, FONT_NAME, gradient=NAME_GRAD)
-    _put_text(card, ID_X, ID_CAP_TOP, f": {uid}", ROW_SIZE, ROW_MAXW, FONT_ROW, fill=TEXT_DARK)
-    _put_text(card, ID_X, USER_CAP_TOP, f": {un}", ROW_SIZE, ROW_MAXW, FONT_ROW, fill=TEXT_DARK)
+    # 2. Name (below "Welcome!", above ID pill)
+    name_x = int(W * 0.48)
+    name_y = int(H * 0.435)
+    name_size = max(28, int(H * 0.055))
+    name_maxw = int(W * 0.42)
+    _put_text(card, name_x, name_y, fn, name_size, name_maxw, FONT_NAME, gradient=NAME_GRAD)
+
+    # 3. ID & Username (inside the two dark neon pills, right after "ID |" and "@ |")
+    pill_x = int(W * 0.505)
+    id_y = int(H * 0.535)
+    user_y = int(H * 0.670)
+    row_size = max(22, int(H * 0.042))
+    row_maxw = int(W * 0.39)
+
+    _put_text(card, pill_x, id_y, str(uid), row_size, row_maxw, FONT_ROW, fill=TEXT_WHITE)
+    _put_text(card, pill_x, user_y, un, row_size, row_maxw, FONT_ROW, fill=TEXT_WHITE)
 
     os.makedirs("downloads", exist_ok=True)
     path = f"downloads/welcome_{uid}.png"
@@ -532,7 +555,7 @@ async def _send_welcome(client, update: ChatMemberUpdated, user) -> None:
             except Exception:
                 pass
 
-    except TopicClosed:
+        except TopicClosed:
         return
     except Exception as e:
         logger.warning(f"Welcome card failed in {cid}: {e}")
@@ -554,16 +577,21 @@ def _warm_fonts() -> None:
     try:
         probe = Image.new("RGBA", (500, 200), (0, 0, 0, 0))
         draw_text(
-            probe, (0, 0), "Aa Zz 123 हिन्दी العربية 中文 한국어 😎 ʟɪᴋᴇ ᴛʜɪs",
-            40, fill=(255, 255, 255, 255), max_width=480, min_size=24, primary=FONT_NAME,
+            probe,
+            (0, 0),
+            "Aa Zz 123 हिन्दी العربية 中文 한국어 😎 ʟɪᴋᴇ ᴛʜɪs",
+            40,
+            fill=(255, 255, 255, 255),
+            max_width=480,
+            min_size=24,
+            primary=FONT_NAME,
         )
-        _cap_offset(NAME_SIZE, FONT_NAME)
-        _cap_offset(ROW_SIZE, FONT_ROW)
+        _cap_offset(60, FONT_NAME)
+        _cap_offset(40, FONT_ROW)
         Image.open(CARD_PATH).load()
     except Exception as e:
         logger.debug(f"Welcome font warm-up skipped: {e}")
 
 
-import threading as _threading
-
 _threading.Thread(target=_warm_fonts, daemon=True).start()
+ 

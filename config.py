@@ -97,7 +97,7 @@ class Config:
         # Telegram API
         raw_api_id = getenv("API_ID")
         self.API_ID: Optional[int] = int(raw_api_id) if raw_api_id and raw_api_id.strip().isdigit() else None
-        self.API_HASH: Optional[str] = getenv("API_HASH") or None
+        self.API_HASH: Optional[str] = getenv("API_HASH")
         self.BOT_TOKEN: str = getenv("BOT_TOKEN", "")
         self.LOGGER_ID: int = int(getenv("LOGGER_ID", "-1004337984302"))
         self.OWNER_ID: int = int(getenv("OWNER_ID", "8990419695"))

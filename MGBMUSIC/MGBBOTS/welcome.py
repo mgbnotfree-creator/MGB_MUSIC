@@ -248,7 +248,7 @@ async def _send_media_colored(chat_id: int, path: str, caption: str, buttons: li
 
 
 # ═══════════════════════════════════════════════════════════
-#  IMAGE & AUTO-SCALED CARD RENDERING
+#  IMAGE & AUTO-SCALED CARD RENDERING (ROYAL BLUE & GOLD)
 # ═══════════════════════════════════════════════════════════
 def _cooldown_minutes(burst: int, threshold: int = JOIN_THRESHOLD, base: int = COOL_MINUTES) -> int:
     if burst < threshold:
@@ -269,7 +269,7 @@ def _circle(im: Image.Image, d: int) -> Image.Image:
 
 FONT_NAME, FONT_ROW = "Poppins-Bold.ttf", "Poppins-Medium.ttf"
 TEXT_WHITE = (255, 255, 255, 255)
-NAME_GRAD = ((0, 240, 255), (180, 130, 255), (255, 110, 220))  # neon cyan -> violet -> pink
+NAME_GRAD = ((255, 250, 220), (255, 215, 95), (255, 250, 220))  # classic bold gold-white
 
 
 def _load_ttf(font_name: str, size: int):
@@ -298,14 +298,15 @@ def _cap_offset(size: int, font: str) -> int:
     return bbox[1] if bbox else 0
 
 
-def _put_text(img, x, cap_top, text, size, maxw, font, fill=None, gradient=None):
+def _put_text(img, x, cap_top, text, size, maxw, font, fill=None, gradient=None, center=False):
     str_text = str(text)
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     off = _cap_offset(size, font)
+    draw_x = 0 if center else x
     try:
         draw_text(
             layer,
-            (x, cap_top - off),
+            (draw_x, cap_top - off),
             str_text,
             size,
             fill=(255, 255, 255, 255),
@@ -319,11 +320,21 @@ def _put_text(img, x, cap_top, text, size, maxw, font, fill=None, gradient=None)
     if not layer.getbbox():
         d = ImageDraw.Draw(layer)
         ttf = _load_ttf(font, size)
-        d.text((x, cap_top), str_text, font=ttf, fill=(255, 255, 255, 255))
+        d.text((draw_x, cap_top), str_text, font=ttf, fill=(255, 255, 255, 255))
 
     bbox = layer.getbbox()
     if not bbox:
         return
+
+    if center:
+        tw = bbox[2] - bbox[0]
+        shift_x = int(x - tw / 2 - bbox[0])
+        shifted = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        shifted.paste(layer, (shift_x, 0))
+        layer = shifted
+        bbox = layer.getbbox()
+        if not bbox:
+            return
 
     if gradient:
         w = max(1, bbox[2] - bbox[0])
@@ -346,22 +357,23 @@ def _put_text(img, x, cap_top, text, size, maxw, font, fill=None, gradient=None)
 def _badge_mask(size: tuple) -> Image.Image:
     W, H = size
     k = 4
-    x0, y0, x1, y1 = int(W * 0.165), int(H * 0.62), int(W * 0.305), int(H * 0.72)
-    rad = int(H * 0.04)
+    # Restores only the bottom "JOINED" badge cleanly on top of avatar bottom
+    x0, y0, x1, y1 = int(W * 0.172), int(H * 0.768), int(W * 0.355), int(H * 0.875)
+    rad = int(H * 0.052)
     m = Image.new("L", (W * k, H * k), 0)
     ImageDraw.Draw(m).rounded_rectangle((x0 * k, y0 * k, x1 * k, y1 * k), radius=rad * k, fill=255)
     return m.resize(size, Image.LANCZOS)
 
 
 def build_pic(av: str, fn: str, uid: int, un: str) -> str:
-    """Welcome card PNG: auto-scaled for dark neon template."""
+    """Welcome card PNG: 100% aligned for the Royal Blue & Gold 16:9 template."""
     card = Image.open(CARD_PATH).convert("RGBA")
     base = card.copy()
     W, H = card.size
 
-    # 1. Profile photo (Avatar) — dead-center inside the neon ring
-    cx, cy = int(W * 0.242), int(H * 0.502)
-    av_r = int(H * 0.222)
+    # 1. Profile photo (Avatar) — dead-center & full size inside the golden ring
+    cx, cy = int(W * 0.264), int(H * 0.495)
+    av_r = int(H * 0.282)
     d = av_r * 2
     src_av = av if (av and os.path.isfile(av)) else FALLBACK_PIC
     card.alpha_composite(_circle(Image.open(src_av), d), (cx - av_r, cy - av_r))
@@ -369,19 +381,29 @@ def build_pic(av: str, fn: str, uid: int, un: str) -> str:
     # Restore "JOINED" badge cleanly on top of avatar bottom
     card.paste(base, (0, 0), _badge_mask(card.size))
 
-    # 2. Name (cleanly below "Welcome!", aligned with pills)
-    name_x = int(W * 0.515)
-    name_y = int(H * 0.452)
-    name_size = max(26, int(H * 0.052))
-    name_maxw = int(W * 0.39)
-    _put_text(card, name_x, name_y, fn, name_size, name_maxw, FONT_NAME, gradient=NAME_GRAD)
+    # 2. Bold Name — horizontally centered inside right panel, cleanly below "Welcome!"
+    name_center_x = int(W * 0.739)
+    name_y = int(H * 0.435)
+    name_size = max(32, int(H * 0.064))
+    name_maxw = int(W * 0.34)
+    _put_text(
+        card,
+        name_center_x,
+        name_y,
+        fn,
+        name_size,
+        name_maxw,
+        FONT_NAME,
+        gradient=NAME_GRAD,
+        center=True,
+    )
 
-    # 3. ID & Username (vertically centered inside both neon pills)
-    pill_x = int(W * 0.518)
-    id_y = int(H * 0.558)
-    user_y = int(H * 0.684)
-    row_size = max(22, int(H * 0.042))
-    row_maxw = int(W * 0.38)
+    # 3. ID & Username — cleanly after "ID |" and "@ |" vertically centered in both pills
+    pill_x = int(W * 0.665)
+    id_y = int(H * 0.565)
+    user_y = int(H * 0.672)
+    row_size = max(22, int(H * 0.044))
+    row_maxw = int(W * 0.215)
 
     _put_text(card, pill_x, id_y, str(uid), row_size, row_maxw, FONT_ROW, fill=TEXT_WHITE)
     _put_text(card, pill_x, user_y, un, row_size, row_maxw, FONT_ROW, fill=TEXT_WHITE)
@@ -594,4 +616,3 @@ def _warm_fonts() -> None:
 
 
 _threading.Thread(target=_warm_fonts, daemon=True).start()
-  

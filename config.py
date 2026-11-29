@@ -7,7 +7,7 @@
 # ==========================================================
 import random
 from os import getenv
-from typing import List, Optional
+from typing import List
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 
@@ -95,9 +95,8 @@ def media_kind(media) -> str:
 class Config:
     def __init__(self):
         # Telegram API
-        raw_api_id = getenv("API_ID")
-        self.API_ID: Optional[int] = int(raw_api_id) if raw_api_id and raw_api_id.strip().isdigit() else None
-        self.API_HASH: Optional[str] = getenv("API_HASH")
+        self.API_ID: int = int(getenv("API_ID", "29065364"))
+        self.API_HASH: str = getenv("API_HASH", "325aba85f364ca95d4255c9ea575b370")
         self.BOT_TOKEN: str = getenv("BOT_TOKEN", "")
         self.LOGGER_ID: int = int(getenv("LOGGER_ID", "-1004337984302"))
         self.OWNER_ID: int = int(getenv("OWNER_ID", "8990419695"))
@@ -222,4 +221,4 @@ class Config:
 
 
 config = Config()
-            
+    

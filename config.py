@@ -7,7 +7,7 @@
 # ==========================================================
 import random
 from os import getenv
-from typing import List
+from typing import List, Optional
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 
@@ -95,8 +95,9 @@ def media_kind(media) -> str:
 class Config:
     def __init__(self):
         # Telegram API
-        self.API_ID: int = int(getenv("API_ID", "29065364"))
-        self.API_HASH: str = getenv("API_HASH", "325aba85f364ca95d4255c9ea575b370")
+        raw_api_id = getenv("API_ID")
+        self.API_ID: Optional[int] = int(raw_api_id) if raw_api_id and raw_api_id.strip().isdigit() else None
+        self.API_HASH: Optional[str] = getenv("API_HASH") or None
         self.BOT_TOKEN: str = getenv("BOT_TOKEN", "")
         self.LOGGER_ID: int = int(getenv("LOGGER_ID", "-1004337984302"))
         self.OWNER_ID: int = int(getenv("OWNER_ID", "8990419695"))
@@ -129,8 +130,8 @@ class Config:
         self.VIDEO_MAX_HEIGHT: int = self._parse_video_height()
 
         # MGBMUSIC API
-        self.MGBMUSIC_API_URL: str = getenv("MGBMUSIC_API_URL", "https://api.artistbotsapi.bond")
-        self.MGBMUSIC_KEY: str = getenv("MGBMUSIC_KEY", "Artistbots8tse6ftcryc6q")
+        self.MGBMUSIC_API_URL: str = getenv("MGBMUSIC_API_URL", "https://tgapi.xbitcode.com")
+        self.MGBMUSIC_KEY: str = getenv("MGBMUSIC_KEY", "itsmesid")
         self.ENABLE_API: bool = self._str_to_bool(getenv("ENABLE_API", "True"))
         self.ENABLE_COOKIES_FALLBACK: bool = self._str_to_bool(getenv("ENABLE_COOKIES_FALLBACK", "True"))
         self.API_TIMEOUT: int = int(getenv("API_TIMEOUT", "60"))
@@ -221,4 +222,4 @@ class Config:
 
 
 config = Config()
-    
+            

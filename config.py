@@ -129,9 +129,8 @@ class Config:
         self.VIDEO_MAX_HEIGHT: int = self._parse_video_height()
 
         # MGBMUSIC API
-        self.MGBMUSIC_API_URL: str = getenv("MGBMUSIC_API_URL", "https://mgb-music-api.onrender.com
-        ")
-        self.MGBMUSIC_KEY: str = getenv("MGBMUSIC_KEY", "27413affe832af96b48a229372a72d3f7547f87a")
+        self.MGBMUSIC_API_URL: str = getenv("MGBMUSIC_API_URL", "https://mgb-music-api.onrender.com").rstrip("/")
+        self.MGBMUSIC_KEY: str = getenv("MGBMUSIC_KEY", "mgb_live_501388505f9083bae2cfb37150e7881ab6f8f393").strip()
         self.ENABLE_API: bool = self._str_to_bool(getenv("ENABLE_API", "True"))
         self.ENABLE_COOKIES_FALLBACK: bool = self._str_to_bool(getenv("ENABLE_COOKIES_FALLBACK", "True"))
         self.API_TIMEOUT: int = int(getenv("API_TIMEOUT", "60"))
@@ -222,4 +221,4 @@ class Config:
 
 
 config = Config()
-    
+        

@@ -129,8 +129,9 @@ class Config:
         self.VIDEO_MAX_HEIGHT: int = self._parse_video_height()
 
         # MGBMUSIC API
-        self.MGBMUSIC_API_URL: str = getenv("MGBMUSIC_API_URL", "https://nexor-yt-in.lovable.app")
-        self.MGBMUSIC_KEY: str = getenv("MGBMUSIC_KEY", "NEXOR3738179685887173")
+        self.MGBMUSIC_API_URL: str = getenv("MGBMUSIC_API_URL", "https://mgb-music-api.onrender.com
+        ")
+        self.MGBMUSIC_KEY: str = getenv("MGBMUSIC_KEY", "27413affe832af96b48a229372a72d3f7547f87a")
         self.ENABLE_API: bool = self._str_to_bool(getenv("ENABLE_API", "True"))
         self.ENABLE_COOKIES_FALLBACK: bool = self._str_to_bool(getenv("ENABLE_COOKIES_FALLBACK", "True"))
         self.API_TIMEOUT: int = int(getenv("API_TIMEOUT", "60"))
